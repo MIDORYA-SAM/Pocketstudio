@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pocket Engine Studio v9.0</title>
+    
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+    <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script> 
+    <script src="https://cdn.babylonjs.com/cannon.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        :root { 
+            --bg-root: #1e1e1e;
+            --bg-panel: #252526;
+            --bg-header: #3c3c3c;
+            --bg-input: #3c3c3c;
+            --accent: #007acc;
+            --accent-hover: #1f8ad2;
+            --border: #333333;
+            --text-main: #cccccc;
+            --text-muted: #858585;
+            --font-ui: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --font-mono: 'Consolas', 'Courier New', monospace;
+        }
+
+        * { box-sizing: border-box; user-select: none; outline: none; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            margin: 0; padding: 0; 
+            background: var(--bg-root); color: var(--text-main); 
+            font-family: var(--font-ui); 
+            height: 100vh; width: 100vw; overflow: hidden;
+            display: flex; flex-direction: column; 
+        }
+
+        /* --- MENUBAR (TOPO) --- */
+        #menubar {
+            height: 30px; background: #333; display: flex; align-items: center; padding: 0 10px; font-size: 12px;
+            border-bottom: 1px solid #111; gap: 15px;
+        }
+        .menu-item { cursor: pointer; } .menu-item:hover { color: white; }
+        .app-title { font-weight: bold; margin-right: 10px; color: var(--accent); }
+
+        /* --- TOOLBAR --- */
+        #toolbar {
+            height: 40px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; padding: 0 10px; gap: 10px;
+        }
+        .tool-group { display: flex; background: #333; border-radius: 4px; padding: 2px; }
+        .tool-btn { 
+            background: transparent; border: none; color: #ccc; padding: 5px 10px; 
+            cursor: pointer; border-radius: 2px; font-size: 14px; transition: 0.1s;
+        }
+        .tool-btn:hover { background: #444; color: white; }
+        .tool-btn.active { background: var(--accent); color: white; }
+        .play-btn { background: #2d2d2d; color: #4cd964; font-weight: bold; padding: 5px 20px; border: 1px solid #3e3e42; }
+        .play-btn:hover { background: #383838; }
+
+        /* --- LAYOUT PRINCIPAL --- */
+        #workspace { display: flex; flex: 1; overflow: hidden; }
+
+        /* PAINÉIS LATERAIS */
+        .panel { display: flex; flex-direction: column; background: var(--bg-panel); border-right: 1px solid var(--border); }
+        .panel-left { width: 250px; }
+        .panel-right { width: 300px; border-left: 1px solid var(--border); border-right: none; }
+        
+        .panel-header {
+            padding: 8px 12px; background: #2d2d2d; font-size: 11px; font-weight: bold; 
+            text-transform: uppercase; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;
+        }
+        .panel-body { flex: 1; overflow-y: auto; padding: 0; }
+
+        /* ÁREA CENTRAL (VIEWPORT & TABS) */
+        .center-stage { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; position: relative; }
+        
+        .tab-bar { display: flex; background: #2d2d2d; height: 35px; border-bottom: 1px solid var(--border); }
+        .tab { 
+            padding: 0 20px; display: flex; align-items: center; font-size: 12px; color: #999; 
+            cursor: pointer; background: #2d2d2d; border-right: 1px solid #222; 
+        }
+        .tab.active { background: #1e1e1e; color: #fff; border-top: 2px solid var(--accent); }
+        .tab i { margin-right: 6px; font-size: 12px; }
+
+        #viewport-container { flex: 1; position: relative; display: none; }
+        #viewport-container.active { display: block; }
+        canvas { width: 100%; height: 100%; display: block; }
+
+        /* EDITOR DE CÓDIGO */
+        #script-editor-container { flex: 1; display: none; flex-direction: column; background: #1e1e1e; }
+        #script-editor-container.active { display: flex; }
+        textarea#code-area { 
+            flex: 1; background: #1e1e1e; color: #d4d4d4; border: none; padding: 20px; 
+            font-family: var(--font-mono); font-size: 13px; resize: none; line-height: 1.6;
+        }
+        .gutter { width: 40px; background: #252526; color: #555; text-align: right; padding: 20px 5px; font-family: var(--font-mono); font-size: 13px; border-right: 1px solid #333; }
+
+        /* HIERARQUIA */
+        .tree-node { 
+            padding: 4px 10px; font-size: 12px; cursor: pointer; color: #ccc; 
+            display: flex; align-items: center; border-bottom: 1px solid #2a2a2a;
+        }
+        .tree-node:hover { background: #2a2d2e; }
+        .tree-node.selected { background: #094771; color: white; }
+        .tree-node i { margin-right: 8px; width: 14px; text-align: center; opacity: 0.7; }
+
+        /* INSPECTOR PROPS */
+        .inspector-group { padding: 10px; border-bottom: 1px solid #333; }
+        .group-title { font-size: 10px; font-weight: bold; color: var(--text-muted); margin-bottom: 8px; display: flex; align-items: center; }
+        .group-title i { margin-right: 5px; }
+        
+        .prop-row { display: flex; align-items: center; margin-bottom: 6px; font-size: 11px; }
+        .prop-label { width: 80px; color: #aaa; }
+        .prop-input { 
+            flex: 1; background: var(--bg-input); border: 1px solid transparent; 
+            color: #eee; padding: 4px; border-radius: 2px; font-family: inherit; font-size: 11px;
+        }
+        .prop-input:focus { border-color: var(--accent); }
+        .vec3 { display: flex; gap: 4px; flex: 1; }
+        .vec3 input { width: 100%; text-align: center; }
+
+        /* ASSET BROWSER (BOTTOM) */
+        #asset-browser { height: 150px; background: var(--bg-panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+        .file-grid { padding: 10px; display: flex; gap: 10px; overflow-x: auto; }
+        .file-item { 
+            width: 70px; height: 80px; display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; cursor: pointer; border-radius: 4px; 
+        }
+        .file-item:hover { background: #333; }
+        .file-icon { font-size: 24px; margin-bottom: 5px; color: #aaa; }
+        .file-name { font-size: 10px; text-align: center; word-break: break-all; }
+
+        /* CONSOLE */
+        #console-log { 
+            height: 100%; overflow-y: auto; background: #111; padding: 5px; 
+            font-family: var(--font-mono); font-size: 11px; color: #ccc;
+        }
+        .log-entry { border-bottom: 1px solid #222; padding: 2px 0; }
+        .log-error { color: #f48771; }
+
+        /* MODAIS */
+        .toast { position: fixed; bottom: 20px; right: 20px; background: var(--accent); color: white; padding: 10px 20px; border-radius: 4px; font-size: 12px; display: none; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+    </style>
+</head>
+<body>
+
+    <div id="menubar">
+        <div class="app-title"><i class="fas fa-cube"></i> Pocket Studio</div>
+        <div class="menu-item">File</div>
+        <div class="menu-item">Edit</div>
+        <div class="menu-item">Assets</div>
+        <div class="menu-item">Help</div>
+        <div style="flex:1"></div>
+        <div class="menu-item" id="fps-counter">FPS: 60</div>
+    </div>
+
+    <div id="toolbar">
+        <div class="tool-group">
+            <button class="tool-btn active" onclick="app.setGizmo('position')" title="Move (W)"><i class="fas fa-arrows-alt"></i></button>
+            <button class="tool-btn" onclick="app.setGizmo('rotation')" title="Rotate (E)"><i class="fas fa-sync-alt"></i></button>
+            <button class="tool-btn" onclick="app.setGizmo('scaling')" title="Scale (R)"><i class="fas fa-expand-arrows-alt"></i></button>
+        </div>
+        <div style="width: 1px; height: 20px; background: #444;"></div>
+        <button class="tool-btn play-btn" onclick="app.togglePlay()" id="btn-play"><i class="fas fa-play"></i> PLAY</button>
+        <div style="flex:1"></div>
+        <button class="tool-btn" onclick="app.toggleFullscreen()"><i class="fas fa-expand"></i></button>
+    </div>
+
+    <div id="workspace">
+        
+        <div class="panel panel-left">
+            <div class="panel-header">
+                Hierarchy
+                <button class="tool-btn" style="font-size:10px" onclick="app.addEmpty()">+</button>
+            </div>
+            <div id="hierarchy-tree" class="panel-body"></div>
+            
+            <div class="panel-header" style="border-top:1px solid #333;">Project Assets</div>
+            <div class="panel-body" style="background:#1e1e1e;">
+                <div class="file-grid">
+                    <div class="file-item" onclick="app.createPrimitive('box')">
+                        <i class="fas fa-cube file-icon" style="color:#4facfe"></i>
+                        <span class="file-name">Cube</span>
+                    </div>
+                    <div class="file-item" onclick="app.createPrimitive('sphere')">
+                        <i class="fas fa-circle file-icon" style="color:#00f2fe"></i>
+                        <span class="file-name">Sphere</span>
+                    </div>
+                    <div class="file-item" onclick="app.createPrimitive('plane')">
+                        <i class="fas fa-square file-icon" style="color:#ccc"></i>
+                        <span class="file-name">Plane</span>
+                    </div>
+                    <div class="file-item" onclick="app.createLight()">
+                        <i class="fas fa-lightbulb file-icon" style="color:#ffeb3b"></i>
+                        <span class="file-name">Light</span>
+                    </div>
+                    <div class="file-item" onclick="app.createCharacter()">
+                        <i class="fas fa-user file-icon" style="color:#4cd964"></i>
+                        <span class="file-name">Player</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-stage">
+            <div class="tab-bar">
+                <div class="tab active" onclick="app.switchTab('scene')" id="tab-scene"><i class="fas fa-cubes"></i> Scene</div>
+                <div class="tab" onclick="app.switchTab('script')" id="tab-script"><i class="fas fa-code"></i> Script.js</div>
+                <div class="tab" onclick="app.switchTab('console')" id="tab-console"><i class="fas fa-terminal"></i> Console</div>
+            </div>
+
+            <div id="viewport-container" class="active">
+                <canvas id="renderCanvas"></canvas>
+                <div id="joystick-zone" style="position:absolute; bottom:20px; left:20px; width:120px; height:120px; display:none; z-index:10;"></div>
+            </div>
+
+            <div id="script-editor-container">
+                <div style="display:flex; height:100%;">
+                    <div class="gutter" id="line-numbers">1</div>
+                    <textarea id="code-area" spellcheck="false" placeholder="// Select an object to edit script..."></textarea>
+                </div>
+            </div>
+
+            <div id="console-container" style="display:none; flex:1; background:#111; flex-direction:column;">
+                <div id="console-log"></div>
+            </div>
+        </div>
+
+        <div class="panel panel-right">
+            <div class="panel-header">Inspector</div>
+            <div id="inspector-content" class="panel-body" style="display:none;">
+                
+                <div style="padding:15px; background:#2d2d2d; border-bottom:1px solid #444; text-align:center;">
+                    <i class="fas fa-cube" style="font-size:24px; color:var(--accent); margin-bottom:10px;"></i>
+                    <input type="text" id="insp-name" class="prop-input" style="width:100%; text-align:center; font-weight:bold;" onchange="app.updateName()">
+                </div>
+
+                <div class="inspector-group">
+                    <div class="group-title"><i class="fas fa-arrows-alt"></i> Transform</div>
+                    <div class="prop-row"><span class="prop-label">Position</span><div class="vec3"><input id="px" class="prop-input" type="number"><input id="py" class="prop-input" type="number"><input id="pz" class="prop-input" type="number"></div></div>
+                    <div class="prop-row"><span class="prop-label">Rotation</span><div class="vec3"><input id="rx" class="prop-input" type="number"><input id="ry" class="prop-input" type="number"><input id="rz" class="prop-input" type="number"></div></div>
+                    <div class="prop-row"><span class="prop-label">Scale</span><div class="vec3"><input id="sx" class="prop-input" type="number"><input id="sy" class="prop-input" type="number"><input id="sz" class="prop-input" type="number"></div></div>
+                </div>
+
+                <div class="inspector-group">
+                    <div class="group-title"><i class="fas fa-paint-brush"></i> Material / Sprite</div>
+                    <div class="prop-row">
+                        <span class="prop-label">Color</span>
+                        <input type="color" id="insp-color" style="width:100%; height:25px; border:none; background:none; cursor:pointer;" onchange="app.updateMaterial()">
+                    </div>
+                    <div class="prop-row">
+                        <span class="prop-label">Texture URL</span>
+                        <input type="text" id="insp-texture" class="prop-input" placeholder="https://..." onchange="app.updateTexture()">
+                    </div>
+                    <div class="prop-row">
+                        <span class="prop-label">Billboard</span>
+                        <input type="checkbox" id="insp-billboard" onchange="app.updateBillboard()">
+                        <span style="font-size:10px; color:#666; margin-left:5px;">(2D Sprite Mode)</span>
+                    </div>
+                </div>
+
+                <div class="inspector-group">
+                    <div class="group-title"><i class="fas fa-atom"></i> Physics</div>
+                    <div class="prop-row">
+                        <span class="prop-label">Type</span>
+                        <select id="insp-physics" class="prop-input" onchange="app.updatePhysics()">
+                            <option value="none">No Physics (Ghost)</option>
+                            <option value="static">Static (Wall/Floor)</option>
+                            <option value="dynamic">Dynamic (Rigidbody)</option>
+                            <option value="character">Character Controller</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="padding:15px;">
+                    <button class="tool-btn" style="width:100%; background:#800; color:white; padding:8px;" onclick="app.deleteSelected()">Delete Object</button>
+                </div>
+
+            </div>
+            <div id="inspector-empty" style="padding:50px; text-align:center; color:#555; font-size:12px;">
+                <i class="fas fa-search" style="font-size:30px; margin-bottom:10px;"></i><br>
+                Select an object from the Hierarchy<br>or Scene to inspect properties.
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Project Saved!</div>
+
+    <script>
+        // --- CONSTANTES E TEMPLATES ---
+        const DEFAULT_SCRIPT = `// Component Script
+// Variables: me, scene, input, deltaTime
+// press Ctrl+S to save code
+
+// Example: Rotate object
+me.rotation.y += 1.0 * deltaTime;`;
+
+        const PLAYER_SCRIPT = `// Character Movement
+const speed = 5.0;
+
+if (input.x !== 0 || input.y !== 0) {
+    // Move relative to world
+    me.position.x += input.x * speed * deltaTime;
+    me.position.z += input.y * speed * deltaTime;
+    
+    // Face direction
+    let target = me.position.add(new BABYLON.Vector3(input.x, 0, input.y));
+    me.lookAt(target);
+}`;
+
+        // --- CLASSE PRINCIPAL ---
+        class PocketStudio {
+            constructor() {
+                this.canvas = document.getElementById("renderCanvas");
+                this.engine = new BABYLON.Engine(this.canvas, true);
+                this.scene = null;
+                this.objects = [];
+                this.selected = null;
+                this.isPlaying = false;
+                this.inputData = {x:0, y:0};
+                this.consoleLog = [];
+                
+                this.initScene();
+                this.initUI();
+                
+                // Loop principal
+                this.engine.runRenderLoop(() => {
+                    this.scene.render();
+                    if(this.isPlaying) this.runGameLoop();
+                    document.getElementById('fps-counter').innerText = "FPS: " + this.engine.getFps().toFixed(0);
+                });
+                
+                window.addEventListener("resize", () => this.engine.resize());
+            }
+
+            initScene() {
+                this.scene = new BABYLON.Scene(this.engine);
+                this.scene.clearColor = new BABYLON.Color3(0.12, 0.12, 0.12);
+                
+                // Física
+                const havok = new BABYLON.CannonJSPlugin();
+                this.scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), havok);
+
+                // Grid Infinito Pro
+                const ground = BABYLON.MeshBuilder.CreateGround("Grid", {width: 1000, height: 1000}, this.scene);
+                const gridMat = new BABYLON.GridMaterial("gridMat", this.scene);
+                gridMat.mainColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+                gridMat.lineColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+                gridMat.opacity = 0.95;
+                gridMat.majorUnitFrequency = 10;
+                ground.material = gridMat;
+                ground.isPickable = false;
+
+                // Câmera Editor
+                this.camera = new BABYLON.ArcRotateCamera("EditorCam", -Math.PI/2, Math.PI/3, 15, BABYLON.Vector3.Zero(), this.scene);
+                this.camera.attachControl(this.canvas, true, true); // Botão direito Pan
+                this.camera.wheelPrecision = 50;
+
+                // Luz Padrão
+                const light = new BABYLON.HemisphericLight("Hemi", new BABYLON.Vector3(0, 1, 0), this.scene);
+                light.intensity = 0.7;
+
+                // Gizmo Manager
+                this.gizmoManager = new BABYLON.GizmoManager(this.scene);
+                this.gizmoManager.usePointerToAttachGizmos = false;
+                this.gizmoManager.positionGizmoEnabled = true;
+
+                // Click Raycast
+                this.scene.onPointerObservable.add((p) => {
+                    if (p.type === BABYLON.PointerEventTypes.POINTERDOWN) {
+                        if (p.pickInfo.hit && this.objects.includes(p.pickInfo.pickedMesh)) {
+                            this.select(p.pickInfo.pickedMesh);
+                        } else if (!p.pickInfo.hit && !this.isPlaying) {
+                            this.select(null);
+                        }
+                    }
+                });
+            }
+
+            initUI() {
+                // Joystick
+                const zone = document.getElementById('joystick-zone');
+                const manager = nipplejs.create({ zone: zone, mode: 'static', position: { left: '50%', top: '50%' }, color: 'white' });
+                manager.on('move', (e, d) => { this.inputData.x = d.vector.x; this.inputData.y = d.vector.y; });
+                manager.on('end', () => { this.inputData.x = 0; this.inputData.y = 0; });
+
+                // Atalhos Teclado
+                window.addEventListener('keydown', (e) => {
+                    if((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); this.saveScript(); }
+                    if(e.key === 'Delete') this.deleteSelected();
+                    if(e.key === 'f') this.focusObject();
+                });
+
+                // Override Console
+                const oldLog = console.log;
+                console.log = (...args) => {
+                    oldLog(...args);
+                    this.logToUI(args.join(' '));
+                };
+                const oldErr = console.error;
+                console.error = (...args) => {
+                    oldErr(...args);
+                    this.logToUI(args.join(' '), true);
+                };
+            }
+
+            // --- CRIAÇÃO DE OBJETOS ---
+            createPrimitive(type) {
+                let mesh;
+                const id = Math.floor(Math.random()*999);
+                const name = type.charAt(0).toUpperCase() + type.slice(1) + "_" + id;
+
+                if (type === 'box') mesh = BABYLON.MeshBuilder.CreateBox(name, {size:1}, this.scene);
+                if (type === 'sphere') mesh = BABYLON.MeshBuilder.CreateSphere(name, {diameter:1}, this.scene);
+                if (type === 'plane') mesh = BABYLON.MeshBuilder.CreatePlane(name, {size:2}, this.scene);
+                
+                mesh.position.y = 0.5;
+                const mat = new BABYLON.StandardMaterial(name+"_mat", this.scene);
+                mat.diffuseColor = BABYLON.Color3.Random();
+                mesh.material = mat;
+                
+                // Metadata "Studio"
+                mesh.metadata = { 
+                    type: type, 
+                    script: "", 
+                    physicsType: "none",
+                    textureUrl: "",
+                    isBillboard: false
+                };
+
+                this.objects.push(mesh);
+                this.rebuildHierarchy();
+                this.select(mesh);
+            }
+
+            createCharacter() {
+                this.createPrimitive('box');
+                const mesh = this.selected;
+                mesh.name = "PlayerCharacter";
+                mesh.metadata.physicsType = "character";
+                mesh.metadata.script = PLAYER_SCRIPT;
+                mesh.material.diffuseColor = BABYLON.Color3.Teal();
+                this.select(mesh);
+            }
+
+            createLight() {
+                const id = Math.floor(Math.random()*999);
+                const light = new BABYLON.PointLight("PointLight_"+id, new BABYLON.Vector3(0, 2, 0), this.scene);
+                // Representação visual
+                const sphere = BABYLON.MeshBuilder.CreateSphere("LightGizmo_"+id, {diameter:0.4}, this.scene);
+                sphere.material = new BABYLON.StandardMaterial("lgm", this.scene);
+                sphere.material.emissiveColor = BABYLON.Color3.Yellow();
+                sphere.position = light.position;
+                light.parent = sphere;
+                
+                sphere.metadata = { type: 'light', script: '', physicsType: 'none' };
+                this.objects.push(sphere);
+                this.rebuildHierarchy();
+                this.select(sphere);
+            }
+
+            // --- SISTEMA DE SELEÇÃO E UI ---
+            select(mesh) {
+                this.selected = mesh;
+                this.gizmoManager.attachToMesh(mesh);
+                
+                const inspContent = document.getElementById('inspector-content');
+                const inspEmpty = document.getElementById('inspector-empty');
+
+                if (mesh) {
+                    inspContent.style.display = 'block';
+                    inspEmpty.style.display = 'none';
+                    
+                    // Populate Fields
+                    document.getElementById('insp-name').value = mesh.name;
+                    document.getElementById('code-area').value = mesh.metadata.script || DEFAULT_SCRIPT;
+                    
+                    if (mesh.material && mesh.material.diffuseColor) {
+                        document.getElementById('insp-color').value = mesh.material.diffuseColor.toHexString();
+                    }
+                    
+                    document.getElementById('insp-texture').value = mesh.metadata.textureUrl || "";
+                    document.getElementById('insp-billboard').checked = mesh.metadata.isBillboard || false;
+                    document.getElementById('insp-physics').value = mesh.metadata.physicsType || "none";
+
+                    this.updateTransformUI();
+                } else {
+                    inspContent.style.display = 'none';
+                    inspEmpty.style.display = 'block';
+                    document.getElementById('code-area').value = "";
+                }
+                this.rebuildHierarchy();
+            }
+
+            updateTransformUI() {
+                if(!this.selected) return;
+                const m = this.selected;
+                const set = (id, val) => document.getElementById(id).value = val.toFixed(2);
+                
+                set('px', m.position.x); set('py', m.position.y); set('pz', m.position.z);
+                if(m.rotation) { set('rx', m.rotation.x); set('ry', m.rotation.y); set('rz', m.rotation.z); }
+                set('sx', m.scaling.x); set('sy', m.scaling.y); set('sz', m.scaling.z);
+
+                requestAnimationFrame(() => this.updateTransformUI()); // Live update
+            }
+
+            // --- LÓGICA DO INSPECTOR ---
+            updateName() { if(this.selected) { this.selected.name = document.getElementById('insp-name').value; this.rebuildHierarchy(); }}
+            
+            updateMaterial() { 
+                if(this.selected && this.selected.material) {
+                    this.selected.material.diffuseColor = BABYLON.Color3.FromHexString(document.getElementById('insp-color').value);
+                }
+            }
+            
+            updateTexture() {
+                if(this.selected && this.selected.material) {
+                    const url = document.getElementById('insp-texture').value;
+                    this.selected.metadata.textureUrl = url;
+                    if(url) {
+                        this.selected.material.diffuseTexture = new BABYLON.Texture(url, this.scene);
+                        this.selected.material.diffuseTexture.hasAlpha = true;
+                    } else {
+                        this.selected.material.diffuseTexture = null;
+                    }
+                }
+            }
+
+            updateBillboard() {
+                if(this.selected) {
+                    const isBill = document.getElementById('insp-billboard').checked;
+                    this.selected.metadata.isBillboard = isBill;
+                    this.selected.billboardMode = isBill ? BABYLON.Mesh.BILLBOARDMODE_ALL : BABYLON.Mesh.BILLBOARDMODE_NONE;
+                }
+            }
+
+            updatePhysics() {
+                if(this.selected) this.selected.metadata.physicsType = document.getElementById('insp-physics').value;
+            }
+
+            saveScript() {
+                if(this.selected) {
+                    this.selected.metadata.script = document.getElementById('code-area').value;
+                    this.showToast("Script Updated!");
+                }
+            }
+
+            // --- HIERARQUIA & TABS ---
+            rebuildHierarchy() {
+                const tree = document.getElementById('hierarchy-tree');
+                tree.innerHTML = "";
+                
+                this.objects.forEach(obj => {
+                    const node = document.createElement('div');
+                    node.className = "tree-node" + (this.selected === obj ? " selected" : "");
+                    
+                    let icon = "fa-cube";
+                    if(obj.name.toLowerCase().includes("light")) icon = "fa-lightbulb";
+                    if(obj.name.toLowerCase().includes("plane")) icon = "fa-square";
+                    if(obj.name.toLowerCase().includes("camera")) icon = "fa-video";
+
+                    node.innerHTML = `<i class="fas ${icon}"></i> ${obj.name}`;
+                    node.onclick = () => this.select(obj);
+                    tree.appendChild(node);
+                });
+            }
+
+            switchTab(tab) {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.getElementById('tab-'+tab).classList.add('active');
+                
+                document.getElementById('viewport-container').style.display = 'none';
+                document.getElementById('script-editor-container').style.display = 'none';
+                document.getElementById('console-container').style.display = 'none';
+                
+                if(tab === 'scene') document.getElementById('viewport-container').style.display = 'block';
+                if(tab === 'script') {
+                    if(!this.selected) { alert("Select an object first!"); this.switchTab('scene'); return; }
+                    document.getElementById('script-editor-container').style.display = 'flex';
+                }
+                if(tab === 'console') document.getElementById('console-container').style.display = 'flex';
+                
+                this.engine.resize();
+            }
+
+            // --- GAME ENGINE LOOP ---
+            togglePlay() {
+                this.isPlaying = !this.isPlaying;
+                const btn = document.getElementById('btn-play');
+                const joy = document.getElementById('joystick-zone');
+
+                if (this.isPlaying) {
+                    btn.innerHTML = `<i class="fas fa-stop"></i> STOP`;
+                    btn.style.color = "#ff5555";
+                    joy.style.display = 'block';
+                    this.logToUI("--- GAME STARTED ---");
+                    this.select(null);
+                    this.switchTab('scene');
+
+                    // Save State
+                    this.initialState = this.objects.map(o => ({
+                        name: o.name, pos: o.position.clone(), rot: o.rotation.clone(), scl: o.scaling.clone()
+                    }));
+
+                    // Init Physics
+                    this.objects.forEach(obj => {
+                        const type = obj.metadata.physicsType;
+                        if(type !== 'none') {
+                            const mass = (type === 'static') ? 0 : 1;
+                            obj.physicsImpostor = new BABYLON.PhysicsImpostor(obj, BABYLON.PhysicsImpostor.BoxImpostor, { mass: mass, restitution: 0.1 }, this.scene);
+                            if(type === 'character') {
+                                obj.physicsImpostor.physicsBody.fixedRotation = true;
+                                obj.physicsImpostor.physicsBody.updateMassProperties();
+                            }
+                        }
+                    });
+
+                } else {
+                    btn.innerHTML = `<i class="fas fa-play"></i> PLAY`;
+                    btn.style.color = "#4cd964";
+                    joy.style.display = 'none';
+                    this.logToUI("--- GAME STOPPED ---");
+
+                    // Restore State
+                    this.objects.forEach(obj => {
+                        if(obj.physicsImpostor) { obj.physicsImpostor.dispose(); obj.physicsImpostor = null; }
+                        const init = this.initialState.find(i => i.name === obj.name);
+                        if(init) {
+                            obj.position.copyFrom(init.pos);
+                            obj.rotation.copyFrom(init.rot);
+                            obj.scaling.copyFrom(init.scl);
+                        }
+                    });
+                }
+            }
+
+            runGameLoop() {
+                const dt = this.engine.getDeltaTime() / 1000;
+                this.objects.forEach(obj => {
+                    if (obj.metadata && obj.metadata.script) {
+                        try {
+                            const func = new Function('me', 'scene', 'input', 'deltaTime', obj.metadata.script);
+                            func(obj, this.scene, this.inputData, dt);
+                        } catch (e) {
+                            console.error(obj.name + " Error: " + e.message);
+                        }
+                    }
+                });
+            }
+
+            // --- UTILS ---
+            setGizmo(type) {
+                this.gizmoManager.positionGizmoEnabled = (type==='position');
+                this.gizmoManager.rotationGizmoEnabled = (type==='rotation');
+                this.gizmoManager.scaleGizmoEnabled = (type==='scaling');
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+                // Visual update only handled by click logic for simplicity
+            }
+
+            deleteSelected() {
+                if(this.selected) {
+                    this.selected.dispose();
+                    this.objects = this.objects.filter(o => o !== this.selected);
+                    this.select(null);
+                }
+            }
+
+            logToUI(msg, isError = false) {
+                const el = document.getElementById('console-log');
+                const line = document.createElement('div');
+                line.className = "log-entry" + (isError ? " log-error" : "");
+                const time = new Date().toLocaleTimeString();
+                line.innerText = `[${time}] ${msg}`;
+                el.appendChild(line);
+                el.scrollTop = el.scrollHeight;
+            }
+
+            showToast(msg) {
+                const t = document.getElementById('toast');
+                t.innerText = msg;
+                t.style.display = 'block';
+                setTimeout(() => t.style.display = 'none', 2000);
+            }
+
+            toggleFullscreen() {
+                if (!document.fullscreenElement) document.body.requestFullscreen();
+                else document.exitFullscreen();
+            }
+        }
+
+        // START ENGINE
+        const app = new PocketStudio();
+
+    </script>
+</body>
+</html>
